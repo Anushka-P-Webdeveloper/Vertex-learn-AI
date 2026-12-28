@@ -152,24 +152,30 @@ export default function LearnPage() {
     [applyBreakdown],
   );
 
-  // Sync watch percentage when switching lectures
+  // Sync notes & bookmarks when switching lectures
   useEffect(() => {
     if (!activeLecture?.id) return;
     setError('');
+    setWatchPct(completedLectures[activeLecture.id] ? 100 : 0);
     apiFetch<any[]>(`/lectures/${activeLecture.id}/notes`).then(setNotes).catch(() => setNotes([]));
     apiFetch<any[]>(`/lectures/${activeLecture.id}/bookmarks`).then(setBookmarks).catch(() => setBookmarks([]));
+    setVideoDuration(activeLecture.durationSeconds || 0);
+  }, [activeLecture?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    const dur = activeLecture.durationSeconds || 0;
-    const saved = savedPositions[activeLecture.id] || 0;
-    setVideoDuration(dur);
+  // Keep watchPct synced even when enrollments/me resolves AFTER courses/:id
+  useEffect(() => {
+    if (!activeLecture?.id) return;
     if (completedLectures[activeLecture.id]) {
       setWatchPct(100);
-    } else if (dur > 0) {
-      setWatchPct(Math.min(100, Math.round((saved / dur) * 100)));
-    } else {
-      setWatchPct(0);
+      return;
     }
-  }, [activeLecture?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+    const dur = videoDuration || activeLecture.durationSeconds || 0;
+    const saved = savedPositions[activeLecture.id] || 0;
+    if (dur > 0 && saved > 0) {
+      const pct = Math.min(100, Math.round((saved / dur) * 100));
+      setWatchPct((prev) => Math.max(prev, pct));
+    }
+  }, [activeLecture?.id, savedPositions, completedLectures, videoDuration]);
 
   // Track real playback time for YouTube embeds via YouTube IFrame API (race-free loader)
   const ytId = getYouTubeId(activeLecture?.videoUrl);
@@ -267,6 +273,10 @@ export default function LearnPage() {
       if (timer) clearInterval(timer);
       if (ytPlayerRef.current) {
         try {
+          const finalCurr = Number(ytPlayerRef.current.getCurrentTime?.() || 0);
+          if (finalCurr > 1) {
+            persistProgress(lectureId, finalCurr, false);
+          }
           ytPlayerRef.current.destroy();
         } catch {
           // ignore

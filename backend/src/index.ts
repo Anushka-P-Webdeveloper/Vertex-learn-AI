@@ -12,6 +12,7 @@ import communityRoutes from './routes/community';
 import adminRoutes from './routes/admin';
 
 const app = express();
+app.set('trust proxy', 1);
 const PORT = Number(process.env.PORT || 4000);
 
 const allowedOrigins = (process.env.FRONTEND_ORIGIN || 'http://localhost:3000')
