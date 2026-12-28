@@ -1,8 +1,9 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { Check, Shield, Trash2, X } from 'lucide-react';
-import { apiFetch } from '@/lib/api';
+import { Check, Lock, Shield, Trash2, X } from 'lucide-react';
+import { apiFetch, getStoredUser } from '@/lib/api';
 
 export default function AdminDashboardPage() {
   const [overview, setOverview] = useState<any>(null);
@@ -10,6 +11,7 @@ export default function AdminDashboardPage() {
   const [users, setUsers] = useState<any[]>([]);
   const [flagged, setFlagged] = useState<any[]>([]);
   const [error, setError] = useState('');
+  const [authState, setAuthState] = useState<'checking' | 'ok' | 'forbidden'>('checking');
 
   const load = async () => {
     try {
@@ -29,6 +31,17 @@ export default function AdminDashboardPage() {
   };
 
   useEffect(() => {
+    const user = getStoredUser();
+    if (!user) {
+      const next = encodeURIComponent(window.location.pathname + window.location.search);
+      window.location.replace(`/login?next=${next}`);
+      return;
+    }
+    if (user.role !== 'admin') {
+      setAuthState('forbidden');
+      return;
+    }
+    setAuthState('ok');
     load();
   }, []);
 
@@ -79,6 +92,21 @@ export default function AdminDashboardPage() {
       setError(e.message);
     }
   };
+
+  if (authState === 'checking') return null;
+  if (authState === 'forbidden') {
+    return (
+      <div className="card mx-auto mt-10 max-w-md space-y-4 p-8 text-center">
+        <Lock className="mx-auto h-10 w-10 text-indigo-500" />
+        <h1 className="text-xl font-bold">Admin Access Required</h1>
+        <p className="text-sm opacity-75">Please sign in with an Admin account to access the console.</p>
+        <div className="flex justify-center gap-2 pt-1">
+          <Link href="/dashboard" className="btn-secondary">Back to Dashboard</Link>
+          <Link href="/login" className="btn-primary">Switch Account</Link>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-8">

@@ -57,6 +57,15 @@ export async function apiFetch<T = any>(path: string, init: RequestInit = {}): P
     } catch {
       // ignore non-json error
     }
+    const isAuthEndpoint = cleanPath.startsWith('/auth/login') || cleanPath.startsWith('/auth/register');
+    if (res.status === 401 && !isAuthEndpoint && typeof window !== 'undefined') {
+      const currPath = window.location.pathname;
+      if (currPath !== '/login' && currPath !== '/register') {
+        clearSession();
+        const next = encodeURIComponent(window.location.pathname + window.location.search);
+        window.location.replace(`/login?next=${next}`);
+      }
+    }
     throw new Error(message);
   }
 

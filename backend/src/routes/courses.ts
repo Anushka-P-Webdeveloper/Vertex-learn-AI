@@ -7,6 +7,115 @@ import { chunkTranscript } from '../lib/rag';
 
 export const coursesRouter = Router();
 
+function extractYouTubeId(url: string): string | null {
+  const m = url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+  return m ? m[1] : null;
+}
+
+async function checkVideoEmbeddable(rawUrl: string): Promise<{
+  embeddable: boolean;
+  type: 'youtube' | 'vimeo' | 'direct' | 'unknown';
+  title?: string;
+  embedUrl?: string;
+  reason?: string;
+}> {
+  const url = rawUrl.trim();
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return { embeddable: false, type: 'unknown', reason: 'Video URL must start with http:// or https://.' };
+    }
+  } catch {
+    return { embeddable: false, type: 'unknown', reason: 'Please enter a valid video URL.' };
+  }
+
+  const ytId = extractYouTubeId(url);
+  if (ytId) {
+    try {
+      const oembedUrl = `https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=${ytId}&format=json`;
+      const resp = await fetch(oembedUrl, { signal: AbortSignal.timeout(5000) });
+      if (resp.status === 401 || resp.status === 403) {
+        return {
+          embeddable: false,
+          type: 'youtube',
+          reason: 'This YouTube video does not allow embedding (blocked by uploader). Please choose another video.',
+        };
+      }
+      if (!resp.ok) {
+        return {
+          embeddable: false,
+          type: 'youtube',
+          reason: 'YouTube video not found, private, or unavailable.',
+        };
+      }
+      const data = (await resp.json()) as { title?: string };
+      return {
+        embeddable: true,
+        type: 'youtube',
+        title: data.title,
+        embedUrl: `https://www.youtube.com/embed/${ytId}?rel=0`,
+      };
+    } catch {
+      return {
+        embeddable: false,
+        type: 'youtube',
+        reason: 'Could not verify YouTube video embeddability right now. Check the link and try again.',
+      };
+    }
+  }
+
+  if (parsed.hostname.includes('vimeo.com')) {
+    try {
+      const resp = await fetch(`https://vimeo.com/api/oembed.json?url=${encodeURIComponent(url)}`, {
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!resp.ok) {
+        return {
+          embeddable: false,
+          type: 'vimeo',
+          reason: 'This Vimeo video is private or cannot be embedded.',
+        };
+      }
+      const data = (await resp.json()) as { title?: string };
+      return { embeddable: true, type: 'vimeo', title: data.title };
+    } catch {
+      return { embeddable: false, type: 'vimeo', reason: 'Could not verify Vimeo video embeddability.' };
+    }
+  }
+
+  if (/\.(mp4|webm|ogg|m3u8)(\?|#|$)/i.test(url)) {
+    try {
+      const resp = await fetch(url, { method: 'HEAD', signal: AbortSignal.timeout(4000) });
+      if (resp.status === 404 || resp.status === 403 || resp.status === 410) {
+        return {
+          embeddable: false,
+          type: 'direct',
+          reason: `Direct video URL is unreachable (HTTP ${resp.status}).`,
+        };
+      }
+    } catch {
+      // Allow direct URLs whose hosts block HEAD requests
+    }
+    return { embeddable: true, type: 'direct' };
+  }
+
+  return {
+    embeddable: false,
+    type: 'unknown',
+    reason: 'Use an embeddable YouTube link, Vimeo link, or direct .mp4/.webm/.ogg video URL.',
+  };
+}
+
+coursesRouter.post('/check-video', requireAuth, requireRole('instructor', 'admin'), async (req: AuthRequest, res) => {
+  const url = String(req.body?.videoUrl || '').trim();
+  if (!url) {
+    return res.status(400).json({ embeddable: false, reason: 'Video URL is required.' });
+  }
+  const result = await checkVideoEmbeddable(url);
+  return res.json(result);
+});
+
 const courseSchema = z.object({
   title: z.string().min(3),
   description: z.string().min(10),
@@ -157,13 +266,22 @@ coursesRouter.post('/modules/:moduleId/lectures', requireAuth, requireRole('inst
   }
   const title = String(req.body?.title || '').trim();
   if (!title) return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Lecture title is required' } });
+  const rawVideoUrl = String(req.body?.videoUrl || '').trim();
+  if (rawVideoUrl) {
+    const check = await checkVideoEmbeddable(rawVideoUrl);
+    if (!check.embeddable) {
+      return res.status(400).json({
+        error: { code: 'VIDEO_NOT_EMBEDDABLE', message: check.reason || 'Video link is not embeddable.' },
+      });
+    }
+  }
   const transcript = String(req.body?.transcript || '').trim() || null;
   const count = await prisma.lecture.count({ where: { moduleId: mod.id } });
   const lecture = await prisma.lecture.create({
     data: {
       moduleId: mod.id,
       title,
-      videoUrl: req.body?.videoUrl || null,
+      videoUrl: rawVideoUrl || null,
       transcript,
       durationSeconds: Number(req.body?.durationSeconds || 300),
       orderIndex: count,

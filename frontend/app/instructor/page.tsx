@@ -1,8 +1,9 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { BarChart3, Check, FileText, Megaphone, PlusCircle, Sparkles } from 'lucide-react';
-import { apiFetch } from '@/lib/api';
+import { BarChart3, Check, FileText, Lock, Megaphone, PlusCircle, Sparkles, Trash2 } from 'lucide-react';
+import { apiFetch, getStoredUser } from '@/lib/api';
 
 export default function InstructorStudioPage() {
   const [courses, setCourses] = useState<any[]>([]);
@@ -20,6 +21,10 @@ export default function InstructorStudioPage() {
   const [moduleTitle, setModuleTitle] = useState('');
   const [lectureTitle, setLectureTitle] = useState('');
   const [lectureVideoUrl, setLectureVideoUrl] = useState('');
+  const [videoCheck, setVideoCheck] = useState<{ status: 'idle' | 'checking' | 'ok' | 'bad'; message: string }>({
+    status: 'idle',
+    message: '',
+  });
   const [lectureResources, setLectureResources] = useState('');
   const [lectureTranscript, setLectureTranscript] = useState('');
 
@@ -30,6 +35,7 @@ export default function InstructorStudioPage() {
   const [activeAssignmentId, setActiveAssignmentId] = useState('');
   const [submissions, setSubmissions] = useState<any[]>([]);
   const [gradeInputs, setGradeInputs] = useState<Record<string, { grade: string; feedback: string }>>({});
+  const [authState, setAuthState] = useState<'checking' | 'ok' | 'forbidden'>('checking');
 
   const load = async () => {
     try {
@@ -46,6 +52,17 @@ export default function InstructorStudioPage() {
   };
 
   useEffect(() => {
+    const user = getStoredUser();
+    if (!user) {
+      const next = encodeURIComponent(window.location.pathname + window.location.search);
+      window.location.replace(`/login?next=${next}`);
+      return;
+    }
+    if (user.role !== 'instructor' && user.role !== 'admin') {
+      setAuthState('forbidden');
+      return;
+    }
+    setAuthState('ok');
     load();
   }, []);
 
@@ -76,11 +93,44 @@ export default function InstructorStudioPage() {
     }
   };
 
+  const checkVideoLink = async (url = lectureVideoUrl) => {
+    const trimmed = url.trim();
+    if (!trimmed) {
+      setVideoCheck({ status: 'idle', message: '' });
+      return true;
+    }
+    setVideoCheck({ status: 'checking', message: 'Checking if video is embeddable...' });
+    try {
+      const res = await apiFetch<{ embeddable: boolean; type: string; title?: string; reason?: string }>(
+        '/courses/check-video',
+        { method: 'POST', body: JSON.stringify({ videoUrl: trimmed }) },
+      );
+      if (res.embeddable) {
+        setVideoCheck({
+          status: 'ok',
+          message: res.title
+            ? `Embeddable ${res.type} video: "${res.title}"`
+            : `Valid ${res.type} video URL.`,
+        });
+        return true;
+      }
+      setVideoCheck({ status: 'bad', message: res.reason || 'Video link is not embeddable.' });
+      return false;
+    } catch (err: any) {
+      setVideoCheck({ status: 'bad', message: err.message || 'Could not verify video URL.' });
+      return false;
+    }
+  };
+
   const addModuleAndLecture = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedCourseId || !moduleTitle.trim()) return;
     setError('');
     setMsg('');
+    if (lectureTitle.trim() && lectureVideoUrl.trim()) {
+      const ok = await checkVideoLink(lectureVideoUrl);
+      if (!ok) return;
+    }
     try {
       const mod = await apiFetch<{ id: string }>(`/courses/${selectedCourseId}/modules`, {
         method: 'POST',
@@ -104,6 +154,7 @@ export default function InstructorStudioPage() {
       setModuleTitle('');
       setLectureTitle('');
       setLectureVideoUrl('');
+      setVideoCheck({ status: 'idle', message: '' });
       setLectureResources('');
       setLectureTranscript('');
       setMsg('Module and lecture added (transcript indexed for AI Tutor!).');
@@ -174,6 +225,17 @@ export default function InstructorStudioPage() {
     }
   };
 
+  const deleteQuiz = async (quizId: string) => {
+    setError('');
+    try {
+      await apiFetch(`/quizzes/${quizId}`, { method: 'DELETE' });
+      setMsg('AI draft quiz deleted.');
+      load();
+    } catch (err: any) {
+      setError(err.message);
+    }
+  };
+
   const loadSubmissions = async (assignmentId: string) => {
     setActiveAssignmentId(assignmentId);
     if (!assignmentId) {
@@ -226,6 +288,21 @@ export default function InstructorStudioPage() {
     ),
   );
 
+  if (authState === 'checking') return null;
+  if (authState === 'forbidden') {
+    return (
+      <div className="card mx-auto mt-10 max-w-md space-y-4 p-8 text-center">
+        <Lock className="mx-auto h-10 w-10 text-indigo-500" />
+        <h1 className="text-xl font-bold">Instructor Access Required</h1>
+        <p className="text-sm opacity-75">Please sign in with an Instructor or Admin account to use the Studio.</p>
+        <div className="flex justify-center gap-2 pt-1">
+          <Link href="/dashboard" className="btn-secondary">Back to Dashboard</Link>
+          <Link href="/login" className="btn-primary">Switch Account</Link>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-8">
       <div>
@@ -270,7 +347,43 @@ export default function InstructorStudioPage() {
           </select>
           <input className="input" placeholder="Module title" value={moduleTitle} onChange={(e) => setModuleTitle(e.target.value)} required />
           <input className="input" placeholder="Lecture title" value={lectureTitle} onChange={(e) => setLectureTitle(e.target.value)} />
-          <input className="input" placeholder="Video URL (MP4, optional)" value={lectureVideoUrl} onChange={(e) => setLectureVideoUrl(e.target.value)} />
+          <div className="space-y-1.5">
+            <div className="flex gap-2">
+              <input
+                className="input"
+                placeholder="Video URL (YouTube / Vimeo / MP4, optional)"
+                value={lectureVideoUrl}
+                onChange={(e) => {
+                  setLectureVideoUrl(e.target.value);
+                  if (videoCheck.status !== 'idle') setVideoCheck({ status: 'idle', message: '' });
+                }}
+                onBlur={() => {
+                  if (lectureVideoUrl.trim()) checkVideoLink(lectureVideoUrl);
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => checkVideoLink(lectureVideoUrl)}
+                disabled={!lectureVideoUrl.trim() || videoCheck.status === 'checking'}
+                className="btn-secondary shrink-0 !px-3 !text-xs"
+              >
+                {videoCheck.status === 'checking' ? 'Checking...' : 'Check Link'}
+              </button>
+            </div>
+            {videoCheck.status !== 'idle' && (
+              <p
+                className={`text-xs ${
+                  videoCheck.status === 'ok'
+                    ? 'text-emerald-600 dark:text-emerald-400'
+                    : videoCheck.status === 'bad'
+                      ? 'text-rose-500'
+                      : 'opacity-70'
+                }`}
+              >
+                {videoCheck.message}
+              </p>
+            )}
+          </div>
           <input className="input" placeholder="PDF/Slide URLs (comma-separated, optional)" value={lectureResources} onChange={(e) => setLectureResources(e.target.value)} />
           <textarea
             className="input"
@@ -279,7 +392,9 @@ export default function InstructorStudioPage() {
             value={lectureTranscript}
             onChange={(e) => setLectureTranscript(e.target.value)}
           />
-          <button type="submit" className="btn-primary">Save Module & Lecture</button>
+          <button type="submit" disabled={videoCheck.status === 'bad' || videoCheck.status === 'checking'} className="btn-primary">
+            Save Module & Lecture
+          </button>
         </form>
       </div>
 
@@ -324,7 +439,7 @@ export default function InstructorStudioPage() {
               <option value="">Select an assignment to review submissions...</option>
               {allAssignments.map((a) => (
                 <option key={a.id} value={a.id}>
-                  {a.courseTitle} — {a.title} ({a._count?.submissions || 0} submissions)
+                  {a.title.startsWith(a.courseTitle) ? a.title : `${a.courseTitle} — ${a.title}`} ({a._count?.submissions || 0} submissions)
                 </option>
               ))}
             </select>
@@ -388,9 +503,14 @@ export default function InstructorStudioPage() {
                   <div className="font-semibold">{q.title}</div>
                   <div className="text-xs opacity-70">{q.courseTitle} • {q.moduleTitle}</div>
                 </div>
-                <button onClick={() => approveQuiz(q.id)} className="btn-primary !bg-emerald-600 !py-1.5">
-                  <Check className="h-4 w-4" /> Approve Quiz
-                </button>
+                <div className="flex gap-2">
+                  <button onClick={() => approveQuiz(q.id)} className="btn-primary !bg-emerald-600 !py-1.5">
+                    <Check className="h-4 w-4" /> Approve Quiz
+                  </button>
+                  <button onClick={() => deleteQuiz(q.id)} className="btn-secondary !py-1.5 !text-rose-500">
+                    <Trash2 className="h-4 w-4" /> Delete
+                  </button>
+                </div>
               </div>
             ))}
           </div>

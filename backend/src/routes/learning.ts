@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { prisma } from '../lib/prisma';
 import { AuthRequest, requireAuth, requireRole } from '../lib/auth';
+import { recalculateCourseProgress } from '../lib/progress';
 
 export const learningRouter = Router();
 
@@ -73,8 +74,26 @@ learningRouter.post('/lectures/:id/progress', requireAuth, async (req: AuthReque
   });
   if (!enrollment) return res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Enroll in this course first' } });
 
-  const watchedSeconds = Math.max(0, Number(req.body?.watchedSeconds || 0));
-  const completed = Boolean(req.body?.completed);
+  const incomingWatched = Math.max(0, Number(req.body?.watchedSeconds || 0));
+  const wantComplete = Boolean(req.body?.completed);
+
+  const existingProg = await prisma.lectureProgress.findUnique({
+    where: { enrollmentId_lectureId: { enrollmentId: enrollment.id, lectureId: lecture.id } },
+  });
+  const watchedSeconds = Math.max(existingProg?.watchedSeconds || 0, incomingWatched);
+
+  const requiredSeconds = lecture.durationSeconds > 0 ? Math.floor(lecture.durationSeconds * 0.95) : 0;
+  if (wantComplete && !existingProg?.completed && requiredSeconds > 0 && watchedSeconds < requiredSeconds) {
+    const pctWatched = Math.min(99, Math.round((watchedSeconds / lecture.durationSeconds) * 100));
+    return res.status(400).json({
+      error: {
+        code: 'VIDEO_NOT_COMPLETED',
+        message: `Watch the full video before marking complete (currently ${pctWatched}% watched).`,
+      },
+    });
+  }
+
+  const completed = Boolean(existingProg?.completed || wantComplete);
 
   const prog = await prisma.lectureProgress.upsert({
     where: { enrollmentId_lectureId: { enrollmentId: enrollment.id, lectureId: lecture.id } },
@@ -82,32 +101,12 @@ learningRouter.post('/lectures/:id/progress', requireAuth, async (req: AuthReque
     create: { enrollmentId: enrollment.id, lectureId: lecture.id, watchedSeconds, completed },
   });
 
-  const totalLectures = await prisma.lecture.count({ where: { module: { courseId: lecture.module.courseId } } });
-  const completedLectures = await prisma.lectureProgress.count({ where: { enrollmentId: enrollment.id, completed: true } });
-  const pct = totalLectures > 0 ? Math.round((completedLectures / totalLectures) * 100) : 0;
-  await prisma.enrollment.update({ where: { id: enrollment.id }, data: { progressPercent: pct } });
-
-  if (pct === 100) {
-    await prisma.certificate.upsert({
-      where: { userId_courseId: { userId: req.user!.sub, courseId: lecture.module.courseId } },
-      update: {},
-      create: {
-        userId: req.user!.sub,
-        courseId: lecture.module.courseId,
-        certificateUrl: `/api/v1/certificates/${lecture.module.courseId}/view`,
-      },
-    });
-    const badge = await prisma.badge.findUnique({ where: { name: 'Course Finisher' } });
-    if (badge) {
-      await prisma.userBadge.upsert({
-        where: { userId_badgeId: { userId: req.user!.sub, badgeId: badge.id } },
-        update: {},
-        create: { userId: req.user!.sub, badgeId: badge.id },
-      });
-    }
-  }
+  const breakdown = await recalculateCourseProgress(req.user!.sub, lecture.module.courseId);
   await touchStreak(req.user!.sub);
-  return res.json({ progress: prog, progressPercent: pct, certificateIssued: pct === 100 });
+  return res.json({
+    progress: prog,
+    ...(breakdown || { progressPercent: 0, certificateIssued: false }),
+  });
 });
 
 learningRouter.get('/lectures/:id/notes', requireAuth, async (req: AuthRequest, res) => {

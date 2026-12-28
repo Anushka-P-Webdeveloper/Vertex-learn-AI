@@ -149,6 +149,24 @@ router.post('/ai/lectures/:id/generate-quiz', requireAuth, requireRole('instruct
   if (!lecture) {
     return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Lecture not found' } });
   }
+  const existingQuiz = await prisma.quiz.findFirst({
+    where: {
+      OR: [
+        { generatedFromLectureId: lecture.id },
+        { moduleId: lecture.moduleId, title: `AI Draft Quiz: ${lecture.title}` },
+      ],
+    },
+  });
+  if (existingQuiz) {
+    return res.status(409).json({
+      error: {
+        code: 'QUIZ_ALREADY_EXISTS',
+        message: existingQuiz.approved
+          ? `A quiz already exists for "${lecture.title}" and is already published.`
+          : `An AI draft quiz already exists for "${lecture.title}" — approve or delete it below.`,
+      },
+    });
+  }
   const draftQuestions = generateQuizDraftFromText(lecture.title, lecture.transcript || lecture.title);
   const quiz = await prisma.quiz.create({
     data: {

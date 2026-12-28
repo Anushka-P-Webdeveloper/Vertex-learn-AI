@@ -17,16 +17,21 @@ export default function CourseDetailPage() {
   const [error, setError] = useState('');
   const [enrolling, setEnrolling] = useState(false);
   const [isEnrolled, setIsEnrolled] = useState(false);
+  const [userRole, setUserRole] = useState<'student' | 'instructor' | 'admin' | null>(null);
 
   useEffect(() => {
+    const user = getStoredUser();
+    setUserRole(user?.role || null);
     apiFetch(`/courses/${id}`)
       .then((c) => setCourse(c))
       .catch((e) => setError(e.message));
-    if (getStoredUser()) {
+    if (user) {
       apiFetch<any[]>(`/leaderboard/${id}`).then(setLeaderboard).catch(() => {});
-      apiFetch<any[]>('/enrollments/me')
-        .then((enrs) => setIsEnrolled((enrs || []).some((e) => e.courseId === id)))
-        .catch(() => {});
+      if (user.role === 'student') {
+        apiFetch<any[]>('/enrollments/me')
+          .then((enrs) => setIsEnrolled((enrs || []).some((e) => e.courseId === id)))
+          .catch(() => {});
+      }
     }
   }, [id]);
 
@@ -87,6 +92,9 @@ export default function CourseDetailPage() {
     );
   }
 
+  const isStudent = userRole === 'student';
+  const isStaff = userRole === 'instructor' || userRole === 'admin';
+
   return (
     <div className="space-y-6">
       <div className="card space-y-4 p-6">
@@ -104,9 +112,15 @@ export default function CourseDetailPage() {
           </div>
 
           <div className="flex flex-wrap gap-2">
-            <button onClick={enroll} disabled={enrolling} className="btn-primary">
-              <Play className="h-4 w-4" /> {enrolling ? 'Enrolling...' : isEnrolled ? 'Continue Learning' : 'Enroll & Start'}
-            </button>
+            {isStaff ? (
+              <Link href="/instructor" className="btn-primary">
+                Manage in Studio
+              </Link>
+            ) : (
+              <button onClick={enroll} disabled={enrolling} className="btn-primary">
+                <Play className="h-4 w-4" /> {enrolling ? 'Enrolling...' : isEnrolled ? 'Continue Learning' : 'Enroll & Start'}
+              </button>
+            )}
             <Link href={`/forum/${course.id}`} className="btn-secondary">
               <MessageSquare className="h-4 w-4" /> Forum
             </Link>
@@ -140,9 +154,11 @@ export default function CourseDetailPage() {
           <div key={m.id} className="card space-y-3 p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="font-semibold">{m.title}</h3>
-              <button onClick={() => generateFlashcards(m.id)} className="btn-secondary !px-2.5 !py-1 !text-xs">
-                <Sparkles className="h-3.5 w-3.5" /> AI Flashcards
-              </button>
+              {isStudent && (
+                <button onClick={() => generateFlashcards(m.id)} className="btn-secondary !px-2.5 !py-1 !text-xs">
+                  <Sparkles className="h-3.5 w-3.5" /> AI Flashcards
+                </button>
+              )}
             </div>
             <ul className="space-y-2 text-sm">
               {(m.lectures || []).map((l: any) => (
@@ -154,11 +170,21 @@ export default function CourseDetailPage() {
             </ul>
             {(m.quizzes || []).length > 0 && (
               <div className="flex flex-wrap gap-2 pt-1">
-                {m.quizzes.map((q: any) => (
-                  <Link key={q.id} href={`/quizzes/${q.id}`} className="btn-secondary !py-1 !text-xs">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" /> Quiz: {q.title}
-                  </Link>
-                ))}
+                {m.quizzes.map((q: any) =>
+                  isStudent ? (
+                    <Link key={q.id} href={`/quizzes/${q.id}`} className="btn-secondary !py-1 !text-xs">
+                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" /> Quiz: {q.title}
+                    </Link>
+                  ) : (
+                    <span
+                      key={q.id}
+                      className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs opacity-75"
+                      style={{ borderColor: 'var(--border)' }}
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" /> Quiz: {q.title}
+                    </span>
+                  ),
+                )}
               </div>
             )}
           </div>
@@ -178,17 +204,27 @@ export default function CourseDetailPage() {
                 {a.dueDate && (
                   <div className="text-xs opacity-60">Due: {new Date(a.dueDate).toLocaleDateString()}</div>
                 )}
-                <div className="flex gap-2 pt-1">
-                  <input
-                    className="input !py-1.5 !text-xs"
-                    placeholder="Submission URL (PDF / GitHub / Drive link)"
-                    value={submissionUrls[a.id] || ''}
-                    onChange={(e) => setSubmissionUrls((prev) => ({ ...prev, [a.id]: e.target.value }))}
-                  />
-                  <button onClick={() => submitAssignment(a.id)} className="btn-primary !py-1.5 !text-xs">
-                    Submit
-                  </button>
-                </div>
+                {isStudent ? (
+                  <div className="flex gap-2 pt-1">
+                    <input
+                      className="input !py-1.5 !text-xs"
+                      placeholder="Submission URL (PDF / GitHub / Drive link)"
+                      value={submissionUrls[a.id] || ''}
+                      onChange={(e) => setSubmissionUrls((prev) => ({ ...prev, [a.id]: e.target.value }))}
+                    />
+                    <button
+                      onClick={() => submitAssignment(a.id)}
+                      disabled={!(submissionUrls[a.id] || '').trim()}
+                      className="btn-primary !py-1.5 !text-xs"
+                    >
+                      Submit
+                    </button>
+                  </div>
+                ) : (
+                  <div className="pt-1 text-xs italic opacity-60">
+                    {isStaff ? 'Student submission portal (manage grades in Studio).' : 'Sign in as a student to submit this assignment.'}
+                  </div>
+                )}
               </div>
             ))}
           </div>

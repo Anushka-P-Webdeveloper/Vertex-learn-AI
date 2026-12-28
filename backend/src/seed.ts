@@ -90,6 +90,60 @@ async function main() {
                   { optionText: 'Labels are deleted', isCorrect: false },
                 ],
               },
+              {
+                questionText: 'Which algorithm is commonly used for unsupervised clustering?',
+                options: [
+                  { optionText: 'K-Means', isCorrect: true },
+                  { optionText: 'Linear Regression', isCorrect: false },
+                  { optionText: 'Logistic Regression', isCorrect: false },
+                  { optionText: 'Support Vector Classifier', isCorrect: false },
+                ],
+              },
+              {
+                questionText: 'Why should data be split into training, validation, and test sets?',
+                options: [
+                  { optionText: 'To evaluate generalization and avoid overfitting', isCorrect: true },
+                  { optionText: 'To make the dataset smaller so training fails', isCorrect: false },
+                  { optionText: 'To remove all input features', isCorrect: false },
+                  { optionText: 'To replace the loss function', isCorrect: false },
+                ],
+              },
+              {
+                questionText: 'In gradient descent, which direction do weights move relative to the gradient?',
+                options: [
+                  { optionText: 'Opposite direction of the gradient', isCorrect: true },
+                  { optionText: 'Same direction as the gradient', isCorrect: false },
+                  { optionText: 'Random orthogonal direction', isCorrect: false },
+                  { optionText: 'Weights never change', isCorrect: false },
+                ],
+              },
+              {
+                questionText: 'What is a typical example of a classification task?',
+                options: [
+                  { optionText: 'Predicting whether an email is spam or not', isCorrect: true },
+                  { optionText: 'Grouping unlabeled customer logs', isCorrect: false },
+                  { optionText: 'Compressing images with PCA', isCorrect: false },
+                  { optionText: 'Shuffling CSV rows', isCorrect: false },
+                ],
+              },
+              {
+                questionText: 'What happens if the learning rate is extremely small?',
+                options: [
+                  { optionText: 'Convergence becomes very slow', isCorrect: true },
+                  { optionText: 'Model skips training entirely', isCorrect: false },
+                  { optionText: 'Overfitting becomes impossible', isCorrect: false },
+                  { optionText: 'All weights reset to zero', isCorrect: false },
+                ],
+              },
+              {
+                questionText: 'Why does Stochastic Gradient Descent (SGD) use mini-batches?',
+                options: [
+                  { optionText: 'For faster iterative updates on large datasets', isCorrect: true },
+                  { optionText: 'To avoid calculating any loss', isCorrect: false },
+                  { optionText: 'To eliminate labels from supervised data', isCorrect: false },
+                  { optionText: 'To guarantee zero test error', isCorrect: false },
+                ],
+              },
             ],
           },
         },
@@ -134,6 +188,69 @@ async function main() {
                   { optionText: 'Never, even for interactive forms', isCorrect: false },
                 ],
               },
+              {
+                questionText: 'By default, components inside the Next.js App Router are:',
+                options: [
+                  { optionText: 'Server Components', isCorrect: true },
+                  { optionText: 'Client Components', isCorrect: false },
+                  { optionText: 'Web Workers', isCorrect: false },
+                  { optionText: 'Static HTML comments', isCorrect: false },
+                ],
+              },
+              {
+                questionText: 'What is a primary benefit of keeping components as Server Components?',
+                options: [
+                  { optionText: 'Smaller JavaScript bundles sent to the browser', isCorrect: true },
+                  { optionText: 'Direct access to window.localStorage', isCorrect: false },
+                  { optionText: 'Automatic removal of all CSS', isCorrect: false },
+                  { optionText: 'No server needed at runtime', isCorrect: false },
+                ],
+              },
+              {
+                questionText: 'Which HTTP verb is standard for creating a new resource in a REST API?',
+                options: [
+                  { optionText: 'POST', isCorrect: true },
+                  { optionText: 'GET', isCorrect: false },
+                  { optionText: 'HEAD', isCorrect: false },
+                  { optionText: 'OPTIONS', isCorrect: false },
+                ],
+              },
+              {
+                questionText: 'Why should REST APIs validate incoming payloads with a schema like Zod?',
+                options: [
+                  { optionText: 'To reject malformed data and protect backend logic', isCorrect: true },
+                  { optionText: 'To skip authentication checks', isCorrect: false },
+                  { optionText: 'To convert JSON into images', isCorrect: false },
+                  { optionText: 'To slow down client rendering', isCorrect: false },
+                ],
+              },
+              {
+                questionText: 'What should a consistent REST error envelope include?',
+                options: [
+                  { optionText: 'A structured error code and clear message', isCorrect: true },
+                  { optionText: 'Raw database passwords', isCorrect: false },
+                  { optionText: 'Only an empty HTTP 200 body', isCorrect: false },
+                  { optionText: 'Full server source code', isCorrect: false },
+                ],
+              },
+              {
+                questionText: 'What enforces who can call protected instructor or admin routes?',
+                options: [
+                  { optionText: 'Role-Based Access Control (RBAC) middleware', isCorrect: true },
+                  { optionText: 'Client-side CSS opacity', isCorrect: false },
+                  { optionText: 'Browser dark mode', isCorrect: false },
+                  { optionText: 'Changing the font family', isCorrect: false },
+                ],
+              },
+              {
+                questionText: 'Which HTTP method is typically used to remove a resource?',
+                options: [
+                  { optionText: 'DELETE', isCorrect: true },
+                  { optionText: 'GET', isCorrect: false },
+                  { optionText: 'TRACE', isCorrect: false },
+                  { optionText: 'CONNECT', isCorrect: false },
+                ],
+              },
             ],
           },
         },
@@ -169,6 +286,69 @@ async function main() {
                   { optionText: 'To slow down database queries', isCorrect: false },
                   { optionText: 'To replace video playback completely', isCorrect: false },
                   { optionText: 'To hide lecture titles from students', isCorrect: false },
+                ],
+              },
+              {
+                questionText: 'What does the "R" in RAG stand for?',
+                options: [
+                  { optionText: 'Retrieval', isCorrect: true },
+                  { optionText: 'Randomization', isCorrect: false },
+                  { optionText: 'Replication', isCorrect: false },
+                  { optionText: 'Rendering', isCorrect: false },
+                ],
+              },
+              {
+                questionText: 'Why are lecture transcripts split into smaller chunks before retrieval?',
+                options: [
+                  { optionText: 'So only the most relevant excerpts are passed to the model', isCorrect: true },
+                  { optionText: 'To delete half of the course content', isCorrect: false },
+                  { optionText: 'To avoid storing text in PostgreSQL', isCorrect: false },
+                  { optionText: 'To increase hallucinations', isCorrect: false },
+                ],
+              },
+              {
+                questionText: 'What major LLM problem does grounding answers in course excerpts reduce?',
+                options: [
+                  { optionText: 'Hallucinations (unsupported made-up answers)', isCorrect: true },
+                  { optionText: 'Browser scrollbars', isCorrect: false },
+                  { optionText: 'CSS specificity', isCorrect: false },
+                  { optionText: 'Static typing', isCorrect: false },
+                ],
+              },
+              {
+                questionText: 'Why is Redis commonly used in front of catalog and leaderboard endpoints?',
+                options: [
+                  { optionText: 'To cache frequent reads and reduce database latency', isCorrect: true },
+                  { optionText: 'To replace relational foreign keys', isCorrect: false },
+                  { optionText: 'To render React JSX on the GPU', isCorrect: false },
+                  { optionText: 'To record video lectures', isCorrect: false },
+                ],
+              },
+              {
+                questionText: 'When a student asks a question, what happens right before answer generation?',
+                options: [
+                  { optionText: 'Top matching chunks are retrieved and added as context', isCorrect: true },
+                  { optionText: 'The entire LLM is retrained from scratch', isCorrect: false },
+                  { optionText: 'All user accounts are logged out', isCorrect: false },
+                  { optionText: 'Course certificates are revoked', isCorrect: false },
+                ],
+              },
+              {
+                questionText: 'What is an advantage of updating a RAG knowledge base over retraining an LLM?',
+                options: [
+                  { optionText: 'New lectures become searchable immediately at low cost', isCorrect: true },
+                  { optionText: 'It requires months of GPU clusters per sentence', isCorrect: false },
+                  { optionText: 'It disables all API rate limits', isCorrect: false },
+                  { optionText: 'It removes the need for transcripts', isCorrect: false },
+                ],
+              },
+              {
+                questionText: 'Why is a vector extension like pgvector useful in a RAG system?',
+                options: [
+                  { optionText: 'It supports semantic similarity search over embeddings inside Postgres', isCorrect: true },
+                  { optionText: 'It automatically compresses MP4 videos', isCorrect: false },
+                  { optionText: 'It replaces JWT signing keys', isCorrect: false },
+                  { optionText: 'It hosts frontend static assets', isCorrect: false },
                 ],
               },
             ],

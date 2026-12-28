@@ -22,9 +22,16 @@ export default function LoginPage() {
         body: JSON.stringify({ email, password }),
       });
       saveSession(res.access_token || '', res.refresh_token, res.user);
-      if (res.user.role === 'admin') router.push('/admin');
-      else if (res.user.role === 'instructor') router.push('/instructor');
-      else router.push('/dashboard');
+      const nextParam = new URLSearchParams(window.location.search).get('next');
+      if (nextParam && nextParam.startsWith('/') && !nextParam.startsWith('//')) {
+        router.push(nextParam);
+      } else if (res.user.role === 'admin') {
+        router.push('/admin');
+      } else if (res.user.role === 'instructor') {
+        router.push('/instructor');
+      } else {
+        router.push('/dashboard');
+      }
     } catch (err: any) {
       setError(err.message);
     } finally {
