@@ -135,14 +135,18 @@ export default function LearnPage() {
   }, []);
 
   const persistProgress = useCallback(
-    async (lectureId: string, watchedSeconds: number, completed: boolean) => {
+    async (lectureId: string, watchedSeconds: number, completed: boolean, durationSeconds?: number) => {
       try {
         const res = await apiFetch<any>(`/lectures/${lectureId}/progress`, {
           method: 'POST',
-          body: JSON.stringify({ watchedSeconds: Math.floor(watchedSeconds), completed }),
+          body: JSON.stringify({
+            watchedSeconds: Math.floor(watchedSeconds),
+            completed,
+            ...(durationSeconds && durationSeconds > 0 ? { durationSeconds: Math.floor(durationSeconds) } : {}),
+          }),
         });
         applyBreakdown(res);
-        if (completed) {
+        if (completed && res.progress?.completed) {
           setCompletedLectures((prev) => ({ ...prev, [lectureId]: true }));
         }
       } catch (e: any) {
@@ -157,24 +161,22 @@ export default function LearnPage() {
     if (!activeLecture?.id) return;
     setError('');
     setWatchPct(completedLectures[activeLecture.id] ? 100 : 0);
+    setVideoDuration(0); // wait for real player duration before calculating %
     apiFetch<any[]>(`/lectures/${activeLecture.id}/notes`).then(setNotes).catch(() => setNotes([]));
     apiFetch<any[]>(`/lectures/${activeLecture.id}/bookmarks`).then(setBookmarks).catch(() => setBookmarks([]));
-    setVideoDuration(activeLecture.durationSeconds || 0);
   }, [activeLecture?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Keep watchPct synced even when enrollments/me resolves AFTER courses/:id
+  // Recompute watchPct accurately from real duration + saved progress
   useEffect(() => {
     if (!activeLecture?.id) return;
     if (completedLectures[activeLecture.id]) {
       setWatchPct(100);
       return;
     }
-    const dur = videoDuration || activeLecture.durationSeconds || 0;
+    if (videoDuration <= 0) return; // avoid bogus % from placeholder seed duration
     const saved = savedPositions[activeLecture.id] || 0;
-    if (dur > 0 && saved > 0) {
-      const pct = Math.min(100, Math.round((saved / dur) * 100));
-      setWatchPct((prev) => Math.max(prev, pct));
-    }
+    const pct = Math.min(99, Math.round((saved / videoDuration) * 100));
+    setWatchPct(pct);
   }, [activeLecture?.id, savedPositions, completedLectures, videoDuration]);
 
   // Track real playback time for YouTube embeds via YouTube IFrame API (race-free loader)
@@ -221,7 +223,7 @@ export default function LearnPage() {
           events: {
             onReady: (e: any) => {
               if (cancelled) return;
-              const d = e.target.getDuration?.() || activeLecture.durationSeconds || 0;
+              const d = Number(e.target.getDuration?.() || 0);
               if (d > 0) setVideoDuration(d);
               try {
                 e.target.setPlaybackRate?.(speed);
@@ -231,9 +233,11 @@ export default function LearnPage() {
             },
             onStateChange: (e: any) => {
               if (e.data === window.YT?.PlayerState?.ENDED) {
-                const d = e.target.getDuration?.() || activeLecture.durationSeconds || 0;
-                setWatchPct(100);
-                persistProgress(lectureId, d, true);
+                const d = Number(e.target.getDuration?.() || 0);
+                if (d > 0) {
+                  setWatchPct(100);
+                  persistProgress(lectureId, d, true, d);
+                }
               }
             },
             onError: () => {
@@ -248,15 +252,15 @@ export default function LearnPage() {
           const player = ytPlayerRef.current;
           if (!player?.getCurrentTime || !player?.getDuration) return;
           const curr = Number(player.getCurrentTime() || 0);
-          const dur = Number(player.getDuration() || activeLecture.durationSeconds || 0);
+          const dur = Number(player.getDuration() || 0);
           if (dur > 0) {
             const pct = Math.min(100, Math.round((curr / dur) * 100));
-            setWatchPct((prev) => Math.max(prev, pct));
             setVideoDuration(dur);
+            setWatchPct(completedLectures[lectureId] ? 100 : pct);
             setSavedPositions((prev) => ({ ...prev, [lectureId]: Math.max(prev[lectureId] || 0, Math.floor(curr)) }));
             if (Date.now() - lastSavedRef.current > 10000 && curr > 0) {
               lastSavedRef.current = Date.now();
-              persistProgress(lectureId, curr, pct >= 95);
+              persistProgress(lectureId, curr, pct >= 95, dur);
             }
           }
         }, 1500);
@@ -274,8 +278,9 @@ export default function LearnPage() {
       if (ytPlayerRef.current) {
         try {
           const finalCurr = Number(ytPlayerRef.current.getCurrentTime?.() || 0);
-          if (finalCurr > 1) {
-            persistProgress(lectureId, finalCurr, false);
+          const finalDur = Number(ytPlayerRef.current.getDuration?.() || 0);
+          if (finalCurr > 1 && finalDur > 0) {
+            persistProgress(lectureId, finalCurr, false, finalDur);
           }
           ytPlayerRef.current.destroy();
         } catch {
@@ -326,7 +331,7 @@ export default function LearnPage() {
       setSavedPositions((prev) => ({ ...prev, [activeLecture.id]: Math.max(prev[activeLecture.id] || 0, Math.floor(curr)) }));
       if (Date.now() - lastSavedRef.current > 10000 && curr > 0) {
         lastSavedRef.current = Date.now();
-        persistProgress(activeLecture.id, curr, pct >= 95);
+        persistProgress(activeLecture.id, curr, pct >= 95, dur);
       }
     }
   };
@@ -336,7 +341,7 @@ export default function LearnPage() {
     const watchedSeconds = getCurrentSeconds();
     if (watchedSeconds <= 0) return;
     setSavedPositions((prev) => ({ ...prev, [activeLecture.id]: Math.max(prev[activeLecture.id] || 0, watchedSeconds) }));
-    await persistProgress(activeLecture.id, watchedSeconds, false);
+    await persistProgress(activeLecture.id, watchedSeconds, false, videoDuration || undefined);
   };
 
   const markComplete = async () => {
@@ -347,7 +352,7 @@ export default function LearnPage() {
       return;
     }
     setError('');
-    await persistProgress(activeLecture.id, Math.max(curr, videoDuration || activeLecture.durationSeconds || 0), true);
+    await persistProgress(activeLecture.id, curr, true, videoDuration || undefined);
   };
 
   const jumpTo = (sec: number) => {

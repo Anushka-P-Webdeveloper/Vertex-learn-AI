@@ -75,16 +75,27 @@ learningRouter.post('/lectures/:id/progress', requireAuth, async (req: AuthReque
   if (!enrollment) return res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Enroll in this course first' } });
 
   const incomingWatched = Math.max(0, Number(req.body?.watchedSeconds || 0));
+  const incomingDuration = Math.max(0, Math.floor(Number(req.body?.durationSeconds || 0)));
   const wantComplete = Boolean(req.body?.completed);
+
+  // Sync lecture.durationSeconds to the player's true media duration when reported
+  let effectiveDuration = lecture.durationSeconds;
+  if (incomingDuration > 0 && Math.abs(incomingDuration - lecture.durationSeconds) > 5) {
+    await prisma.lecture.update({
+      where: { id: lecture.id },
+      data: { durationSeconds: incomingDuration },
+    });
+    effectiveDuration = incomingDuration;
+  }
 
   const existingProg = await prisma.lectureProgress.findUnique({
     where: { enrollmentId_lectureId: { enrollmentId: enrollment.id, lectureId: lecture.id } },
   });
   const watchedSeconds = Math.max(existingProg?.watchedSeconds || 0, incomingWatched);
 
-  const requiredSeconds = lecture.durationSeconds > 0 ? Math.floor(lecture.durationSeconds * 0.95) : 0;
+  const requiredSeconds = effectiveDuration > 0 ? Math.floor(effectiveDuration * 0.95) : 0;
   if (wantComplete && !existingProg?.completed && requiredSeconds > 0 && watchedSeconds < requiredSeconds) {
-    const pctWatched = Math.min(99, Math.round((watchedSeconds / lecture.durationSeconds) * 100));
+    const pctWatched = Math.min(99, Math.round((watchedSeconds / effectiveDuration) * 100));
     return res.status(400).json({
       error: {
         code: 'VIDEO_NOT_COMPLETED',
