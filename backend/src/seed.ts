@@ -56,14 +56,14 @@ async function main() {
             {
               title: 'Supervised vs Unsupervised Learning',
               durationSeconds: 420,
-              videoUrl: 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4',
+              videoUrl: 'https://www.youtube.com/watch?v=ukzFI9rgwfU',
               transcript:
                 'Supervised learning trains models on labeled examples where every input has a known target output. Common tasks include classification and regression. Unsupervised learning discovers hidden structure in unlabeled data using clustering or dimensionality reduction such as k-means and PCA. Always split data into training, validation, and test sets to avoid overfitting.',
             },
             {
               title: 'Gradient Descent Intuition',
               durationSeconds: 510,
-              videoUrl: 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4',
+              videoUrl: 'https://www.youtube.com/watch?v=IHZwWFHWa-w',
               transcript:
                 'Gradient descent is an iterative optimization algorithm that minimizes a loss function by stepping in the opposite direction of the gradient. The learning rate controls step size: too large causes divergence, while too small makes convergence slow. Stochastic gradient descent updates weights using small mini-batches for faster training on large datasets.',
             },
@@ -109,14 +109,14 @@ async function main() {
             {
               title: 'Server vs Client Components',
               durationSeconds: 480,
-              videoUrl: 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4',
+              videoUrl: 'https://www.youtube.com/watch?v=mTz0GXj8NN0',
               transcript:
                 'In Next.js App Router, components are Server Components by default, which keeps client JavaScript bundles smaller. Add the use client directive only when a component needs React state, browser APIs, or event handlers. Combining Server Components with interactive islands improves performance and maintainability.',
             },
             {
               title: 'Designing RESTful API Contracts',
               durationSeconds: 540,
-              videoUrl: 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4',
+              videoUrl: 'https://www.youtube.com/watch?v=lsMQRaeKNDk',
               transcript:
                 'Clean REST APIs use predictable resource nouns, HTTP verbs like GET, POST, PUT, and DELETE, and consistent error envelopes containing a code and message. Always validate request payloads on the server with schemas such as Zod and enforce role-based access control middleware on protected routes.',
             },
@@ -153,7 +153,7 @@ async function main() {
             {
               title: 'Chunking & Citation Retrieval',
               durationSeconds: 600,
-              videoUrl: 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4',
+              videoUrl: 'https://www.youtube.com/watch?v=T-D1OfcDW1M',
               transcript:
                 'Retrieval Augmented Generation grounds AI responses in verified course transcripts. Documents are split into overlapping chunks with metadata like lecture ID and timestamps. At query time, top relevant chunks are retrieved and passed to the answer generator so learners receive verifiable citations instead of hallucinations.',
             },
@@ -190,7 +190,7 @@ async function main() {
             {
               title: 'Structuring Instructional Prompts',
               durationSeconds: 300,
-              videoUrl: 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4',
+              videoUrl: 'https://www.youtube.com/watch?v=aircAruvnKk',
               transcript:
                 'Clear instructional prompts specify the learner level, target topic, desired format, and grounding constraints so AI assistants produce accurate study aids.',
             },

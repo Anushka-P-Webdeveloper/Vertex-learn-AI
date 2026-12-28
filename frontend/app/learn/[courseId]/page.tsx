@@ -12,6 +12,12 @@ function fmtTime(sec: number) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
+function getYouTubeEmbedUrl(url?: string | null): string | null {
+  if (!url) return null;
+  const match = url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+  return match ? `https://www.youtube.com/embed/${match[1]}?rel=0` : null;
+}
+
 export default function LearnPage() {
   const { courseId } = useParams<{ courseId: string }>();
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -185,22 +191,40 @@ export default function LearnPage() {
       <div className="grid gap-5 lg:grid-cols-3">
         <div className="space-y-5 lg:col-span-2">
           <div className="card overflow-hidden">
-            {activeLecture?.videoUrl ? (
-              <video
-                ref={videoRef}
-                key={activeLecture.id}
-                controls
-                onLoadedMetadata={handleVideoLoaded}
-                onPause={savePosition}
-                className="aspect-video w-full bg-black"
-              >
-                <source src={activeLecture.videoUrl} type="video/mp4" />
-              </video>
-            ) : (
-              <div className="flex aspect-video items-center justify-center bg-slate-900 text-sm text-slate-300">
-                No video URL attached to this lecture.
-              </div>
-            )}
+            {(() => {
+              const ytUrl = getYouTubeEmbedUrl(activeLecture?.videoUrl);
+              if (ytUrl) {
+                return (
+                  <iframe
+                    key={activeLecture.id}
+                    src={ytUrl}
+                    title={activeLecture.title}
+                    className="aspect-video w-full bg-black"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                    allowFullScreen
+                  />
+                );
+              }
+              if (activeLecture?.videoUrl) {
+                return (
+                  <video
+                    ref={videoRef}
+                    key={activeLecture.id}
+                    controls
+                    onLoadedMetadata={handleVideoLoaded}
+                    onPause={savePosition}
+                    className="aspect-video w-full bg-black"
+                  >
+                    <source src={activeLecture.videoUrl} type="video/mp4" />
+                  </video>
+                );
+              }
+              return (
+                <div className="flex aspect-video items-center justify-center bg-slate-900 text-sm text-slate-300">
+                  No video URL attached to this lecture.
+                </div>
+              );
+            })()}
             <div className="space-y-3 p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="font-semibold">{activeLecture?.title}</h2>
