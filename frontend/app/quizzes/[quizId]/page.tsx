@@ -141,6 +141,7 @@ export default function QuizPage() {
     );
   }
 
+  const isEnrolled = quiz.enrolled !== false;
   const locked = attemptsRemaining <= 0;
   const resultMap = new Map((result?.results || []).map((r) => [r.questionId, r]));
 
@@ -166,7 +167,21 @@ export default function QuizPage() {
 
       {error && <div className="rounded bg-rose-500/10 p-3 text-sm text-rose-500">{error}</div>}
 
-      {result && !attemptId ? (
+      {!isEnrolled ? (
+        <div className="card space-y-4 p-8 text-center">
+          <Lock className="mx-auto h-10 w-10 text-indigo-500" />
+          <h2 className="text-lg font-bold">Enroll Required</h2>
+          <p className="text-sm opacity-75">Please enroll in this course before attempting its quiz.</p>
+          <div className="flex justify-center gap-2 pt-1">
+            {quiz.module?.course?.id && (
+              <Link href={`/courses/${quiz.module.course.id}`} className="btn-primary">
+                Go to Course & Enroll
+              </Link>
+            )}
+            <Link href="/courses" className="btn-secondary">Browse Courses</Link>
+          </div>
+        </div>
+      ) : result && !attemptId ? (
         <div className="space-y-5">
           <div className="card space-y-4 p-6 text-center">
             <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-500" />

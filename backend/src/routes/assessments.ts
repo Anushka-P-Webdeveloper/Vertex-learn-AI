@@ -132,6 +132,13 @@ assessmentsRouter.get('/quizzes/:id', requireAuth, async (req: AuthRequest, res)
     options: q.options.map(({ id, optionText }) => ({ id, optionText })),
   }));
 
+  const enrollment =
+    req.user!.role === 'student'
+      ? await prisma.enrollment.findUnique({
+          where: { userId_courseId: { userId: req.user!.sub, courseId: quiz.module.courseId } },
+        })
+      : { id: 'staff' };
+
   return res.json({
     ...quiz,
     questions: sanitizedQuestions,
@@ -139,7 +146,8 @@ assessmentsRouter.get('/quizzes/:id', requireAuth, async (req: AuthRequest, res)
     attemptsUsed,
     maxAttempts: MAX_QUIZ_ATTEMPTS,
     attemptsRemaining,
-    canReattempt: attemptsRemaining > 0,
+    canReattempt: attemptsRemaining > 0 && Boolean(enrollment),
+    enrolled: Boolean(enrollment),
   });
 });
 
@@ -175,6 +183,23 @@ assessmentsRouter.post('/quizzes', requireAuth, requireRole('instructor', 'admin
 });
 
 assessmentsRouter.post('/quizzes/:id/attempt', requireAuth, async (req: AuthRequest, res) => {
+  const quiz = await prisma.quiz.findUnique({
+    where: { id: req.params.id },
+    include: { module: { select: { courseId: true } } },
+  });
+  if (!quiz) {
+    return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Quiz not found' } });
+  }
+  if (req.user!.role === 'student') {
+    const enrolled = await prisma.enrollment.findUnique({
+      where: { userId_courseId: { userId: req.user!.sub, courseId: quiz.module.courseId } },
+    });
+    if (!enrolled) {
+      return res.status(403).json({
+        error: { code: 'ENROLLMENT_REQUIRED', message: 'Please enroll in this course before attempting its quiz.' },
+      });
+    }
+  }
   const attemptsUsed = await prisma.quizAttempt.count({
     where: { quizId: req.params.id, userId: req.user!.sub, submittedAt: { not: null } },
   });
