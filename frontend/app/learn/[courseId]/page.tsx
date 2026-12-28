@@ -115,12 +115,14 @@ export default function LearnPage() {
 
   const addNote = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!noteText.trim() || !activeLecture) return;
+    const content = noteText.trim();
+    if (!content || !activeLecture) return;
+    setError('');
     const timestampSeconds = Math.floor(videoRef.current?.currentTime || 0);
     try {
       const n = await apiFetch(`/lectures/${activeLecture.id}/notes`, {
         method: 'POST',
-        body: JSON.stringify({ content: noteText.trim(), timestampSeconds }),
+        body: JSON.stringify({ content, timestampSeconds }),
       });
       setNotes((prev) => [...prev, n]);
       setNoteText('');
@@ -129,13 +131,16 @@ export default function LearnPage() {
     }
   };
 
-  const addBookmark = async () => {
-    if (!activeLecture) return;
+  const addBookmark = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const label = bookmarkLabel.trim();
+    if (!label || !activeLecture) return;
+    setError('');
     const timestampSeconds = Math.floor(videoRef.current?.currentTime || 0);
     try {
       const b = await apiFetch(`/lectures/${activeLecture.id}/bookmarks`, {
         method: 'POST',
-        body: JSON.stringify({ label: bookmarkLabel.trim() || activeLecture.title, timestampSeconds }),
+        body: JSON.stringify({ label, timestampSeconds }),
       });
       setBookmarks((prev) => [...prev, b]);
       setBookmarkLabel('');
@@ -268,8 +273,15 @@ export default function LearnPage() {
                   placeholder="Write a note at current time..."
                   value={noteText}
                   onChange={(e) => setNoteText(e.target.value)}
+                  required
                 />
-                <button type="submit" className="btn-primary !px-3 !py-1.5 !text-xs">Save</button>
+                <button
+                  type="submit"
+                  disabled={!noteText.trim()}
+                  className="btn-primary !px-3 !py-1.5 !text-xs"
+                >
+                  Save
+                </button>
               </form>
               <div className="max-h-36 space-y-1.5 overflow-y-auto text-xs">
                 {notes.map((n) => (
@@ -287,15 +299,22 @@ export default function LearnPage() {
               <h3 className="flex items-center gap-1.5 text-sm font-semibold">
                 <BookmarkPlus className="h-4 w-4 text-cyan-500" /> Timestamped Bookmarks
               </h3>
-              <div className="flex gap-2">
+              <form onSubmit={addBookmark} className="flex gap-2">
                 <input
                   className="input !py-1.5 !text-xs"
                   placeholder="Bookmark label..."
                   value={bookmarkLabel}
                   onChange={(e) => setBookmarkLabel(e.target.value)}
+                  required
                 />
-                <button type="button" onClick={addBookmark} className="btn-secondary !px-3 !py-1.5 !text-xs">Add</button>
-              </div>
+                <button
+                  type="submit"
+                  disabled={!bookmarkLabel.trim()}
+                  className="btn-secondary !px-3 !py-1.5 !text-xs disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  Add
+                </button>
+              </form>
               <div className="max-h-36 space-y-1.5 overflow-y-auto text-xs">
                 {bookmarks.map((b) => (
                   <div key={b.id} className="flex items-center gap-2 rounded border p-2" style={{ borderColor: 'var(--border)' }}>

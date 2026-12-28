@@ -137,12 +137,14 @@ learningRouter.get('/lectures/:id/bookmarks', requireAuth, async (req: AuthReque
 });
 
 learningRouter.post('/lectures/:id/bookmarks', requireAuth, async (req: AuthRequest, res) => {
+  const label = String(req.body?.label || '').trim();
+  if (!label) return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Bookmark label required' } });
   const item = await prisma.bookmark.create({
     data: {
       userId: req.user!.sub,
       lectureId: req.params.id,
       timestampSeconds: Math.max(0, Number(req.body?.timestampSeconds || 0)),
-      label: String(req.body?.label || 'Saved moment'),
+      label,
     },
   });
   return res.status(201).json(item);
