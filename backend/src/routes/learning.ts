@@ -33,10 +33,14 @@ async function touchStreak(userId: string) {
 learningRouter.post('/courses/:id/enroll', requireAuth, requireRole('student'), async (req: AuthRequest, res) => {
   const course = await prisma.course.findFirst({ where: { id: req.params.id, status: 'approved' } });
   if (!course) return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Course not found or not approved' } });
-  const enrollment = await prisma.enrollment.upsert({
+  const existing = await prisma.enrollment.findUnique({
     where: { userId_courseId: { userId: req.user!.sub, courseId: course.id } },
-    update: {},
-    create: { userId: req.user!.sub, courseId: course.id },
+  });
+  if (existing) {
+    return res.status(200).json({ ...existing, alreadyEnrolled: true });
+  }
+  const enrollment = await prisma.enrollment.create({
+    data: { userId: req.user!.sub, courseId: course.id },
   });
   await prisma.notification.create({
     data: { userId: req.user!.sub, title: 'Enrolled successfully', body: `You are now enrolled in "${course.title}".` },

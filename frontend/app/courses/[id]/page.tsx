@@ -16,6 +16,7 @@ export default function CourseDetailPage() {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [enrolling, setEnrolling] = useState(false);
+  const [isEnrolled, setIsEnrolled] = useState(false);
 
   useEffect(() => {
     apiFetch(`/courses/${id}`)
@@ -23,6 +24,9 @@ export default function CourseDetailPage() {
       .catch((e) => setError(e.message));
     if (getStoredUser()) {
       apiFetch<any[]>(`/leaderboard/${id}`).then(setLeaderboard).catch(() => {});
+      apiFetch<any[]>('/enrollments/me')
+        .then((enrs) => setIsEnrolled((enrs || []).some((e) => e.courseId === id)))
+        .catch(() => {});
     }
   }, [id]);
 
@@ -32,10 +36,15 @@ export default function CourseDetailPage() {
       router.push('/login');
       return;
     }
+    if (isEnrolled) {
+      router.push(`/learn/${id}`);
+      return;
+    }
     setEnrolling(true);
     setError('');
     try {
       await apiFetch(`/courses/${id}/enroll`, { method: 'POST' });
+      setIsEnrolled(true);
       setMessage('Enrolled successfully! Opening learning player...');
       router.push(`/learn/${id}`);
     } catch (e: any) {
@@ -96,7 +105,7 @@ export default function CourseDetailPage() {
 
           <div className="flex flex-wrap gap-2">
             <button onClick={enroll} disabled={enrolling} className="btn-primary">
-              <Play className="h-4 w-4" /> {enrolling ? 'Enrolling...' : 'Enroll & Start'}
+              <Play className="h-4 w-4" /> {enrolling ? 'Enrolling...' : isEnrolled ? 'Continue Learning' : 'Enroll & Start'}
             </button>
             <Link href={`/forum/${course.id}`} className="btn-secondary">
               <MessageSquare className="h-4 w-4" /> Forum
