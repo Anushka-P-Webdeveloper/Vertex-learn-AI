@@ -124,16 +124,24 @@ export default function AiTutorPanel({
   };
 
   return (
-    <div className="card flex h-[620px] flex-col overflow-hidden">
-      <div className="flex items-center justify-between border-b px-4 py-3" style={{ borderColor: 'var(--border)' }}>
-        <div className="flex items-center gap-2 font-semibold">
-          <Bot className="h-5 w-5 text-indigo-500" />
+    <div className="card flex h-[640px] flex-col overflow-hidden border-indigo-500/20 shadow-lg">
+      <div
+        className="flex items-center justify-between border-b px-4 py-3"
+        style={{
+          borderColor: 'var(--border)',
+          backgroundImage: 'linear-gradient(135deg, rgba(99,102,241,0.1) 0%, rgba(6,182,212,0.08) 100%)',
+        }}
+      >
+        <div className="flex items-center gap-2.5 font-semibold">
+          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-500 to-cyan-500 text-white shadow-sm">
+            <Bot className="h-4 w-4" />
+          </span>
           <span>AI Tutor (RAG)</span>
         </div>
         <select
           value={mode}
           onChange={(e) => changeMode(e.target.value as any)}
-          className="rounded-md border px-2 py-1 text-xs"
+          className="rounded-lg border px-2.5 py-1 text-xs font-medium"
           style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface)' }}
           aria-label="Explanation difficulty"
         >
@@ -196,12 +204,16 @@ export default function AiTutorPanel({
         {messages.map((m) => (
           <div
             key={m.id}
-            className={`max-w-[92%] whitespace-pre-wrap rounded-lg px-3 py-2 text-xs leading-relaxed ${
+            className={`max-w-[92%] whitespace-pre-wrap rounded-xl px-3.5 py-2.5 text-xs leading-relaxed shadow-xs ${
               m.sender === 'user'
-                ? 'ml-auto bg-indigo-600 text-white'
-                : 'border bg-slate-500/5'
+                ? 'ml-auto bg-gradient-to-br from-indigo-600 to-violet-600 text-white'
+                : 'border'
             }`}
-            style={m.sender !== 'user' ? { borderColor: 'var(--border)' } : undefined}
+            style={
+              m.sender !== 'user'
+                ? { borderColor: 'var(--border)', backgroundColor: 'var(--surface-muted)' }
+                : undefined
+            }
           >
             {m.content}
           </div>
