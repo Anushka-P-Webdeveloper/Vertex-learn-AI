@@ -18,9 +18,24 @@ assessmentsRouter.post('/assignments', requireAuth, requireRole('instructor', 'a
 });
 
 assessmentsRouter.post('/assignments/:id/submit', requireAuth, requireRole('student'), async (req: AuthRequest, res) => {
-  const fileUrl = String(req.body?.fileUrl || req.body?.notes || 'submitted-work.pdf').trim();
+  const assignment = await prisma.assignment.findUnique({ where: { id: req.params.id } });
+  if (!assignment) {
+    return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Assignment not found' } });
+  }
+  const enrolled = await prisma.enrollment.findUnique({
+    where: { userId_courseId: { userId: req.user!.sub, courseId: assignment.courseId } },
+  });
+  if (!enrolled) {
+    return res.status(403).json({
+      error: { code: 'ENROLLMENT_REQUIRED', message: 'Please enroll in this course before submitting this assignment.' },
+    });
+  }
+  const fileUrl = String(req.body?.fileUrl || req.body?.notes || '').trim();
+  if (!fileUrl) {
+    return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Submission URL or notes are required.' } });
+  }
   const submission = await prisma.assignmentSubmission.create({
-    data: { assignmentId: req.params.id, userId: req.user!.sub, fileUrl, notes: req.body?.notes || null },
+    data: { assignmentId: assignment.id, userId: req.user!.sub, fileUrl, notes: req.body?.notes || null },
   });
   return res.status(201).json(submission);
 });

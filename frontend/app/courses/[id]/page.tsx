@@ -204,7 +204,7 @@ export default function CourseDetailPage() {
                 {a.dueDate && (
                   <div className="text-xs opacity-60">Due: {new Date(a.dueDate).toLocaleDateString()}</div>
                 )}
-                {isStudent ? (
+                {isStudent && isEnrolled ? (
                   <div className="flex gap-2 pt-1">
                     <input
                       className="input !py-1.5 !text-xs"
@@ -222,7 +222,11 @@ export default function CourseDetailPage() {
                   </div>
                 ) : (
                   <div className="pt-1 text-xs italic opacity-60">
-                    {isStaff ? 'Student submission portal (manage grades in Studio).' : 'Sign in as a student to submit this assignment.'}
+                    {isStaff
+                      ? 'Student submission portal (manage grades in Studio).'
+                      : isStudent
+                        ? 'Enroll in this course to submit this assignment.'
+                        : 'Sign in as a student to submit this assignment.'}
                   </div>
                 )}
               </div>
